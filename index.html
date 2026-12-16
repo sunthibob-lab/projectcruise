@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Project Cruise</title>
+    <meta name="claude:search" content="A low-poly 3D city driving game that runs in the browser. Pick one of five cars in a garage, from a starter coupe to a supercar and an off-road SUV, then drive through a colourful city with traffic lights and AI traffic and fire a nitro boost. Real crash physics with visible, location-based damage that changes how the car drives, and a repair option. Chase and cockpit cameras and a speedometer, tachometer, boost meter and vehicle condition HUD. A driving simulator and sandbox car game." />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="game"></canvas>
+    <canvas id="fx"></canvas>
+    <div id="boost-vignette"></div>
+
+    <div id="ui">
+      <!-- Top-left indicators -->
+      <div id="indicators">
+        <div id="camera-chip" class="chip">CAM · Chase</div>
+        <div id="chip-abs" class="chip small">ABS</div>
+        <div id="chip-tcs" class="chip small">TCS</div>
+        <div id="chip-surface" class="chip small dim">ASPHALT</div>
+      </div>
+
+      <div id="hint">H — controls · C — camera · Esc — menu</div>
+
+      <!-- Nitro -->
+      <button id="boost" type="button" aria-label="Boost: hold this button or hold Shift">
+        <span class="boost-top"><span class="boost-label">BOOST</span><span class="boost-pct">100%</span></span>
+        <span class="boost-bar"><span class="boost-fill"></span><span class="boost-ticks"></span></span>
+        <span class="boost-status">READY · HOLD SHIFT</span>
+      </button>
+
+      <!-- Gauge cluster -->
+      <div id="cluster">
+        <div id="shift-light"></div>
+        <div id="gauge"></div>
+      </div>
+
+      <div id="toast"></div>
+
+      <!-- Police pursuit -->
+      <div id="pursuit" aria-live="polite">
+        <div class="p-top"><span class="p-lights"><i></i><i></i></span><span class="p-title">POLICE PURSUIT</span><span class="p-units">1 UNIT</span></div>
+        <div class="p-row"><span>ESCAPE</span><span class="p-bar esc"><i></i></span></div>
+        <div class="p-row"><span>BUSTED</span><span class="p-bar bust"><i></i></span></div>
+        <div class="p-hint">Get away from them &mdash; or stop to surrender</div>
+      </div>
+      <div id="pursuit-banner"></div>
+
+      <!-- Vehicle condition -->
+      <div id="condition" class="good" aria-label="Vehicle condition">
+        <div class="cond-top"><span class="cond-label">CONDITION</span><span class="cond-pct">100%</span></div>
+        <div class="cond-status">GOOD</div>
+        <div class="cond-rows">
+          <div class="cond-row good" data-k="engine"><span class="cond-name">ENGINE</span><span class="cond-bar"><i></i></span><b>100</b></div>
+          <div class="cond-row good" data-k="tires"><span class="cond-name">TIRES</span><span class="cond-bar"><i></i></span><b>100</b></div>
+          <div class="cond-row good" data-k="suspension"><span class="cond-name">SUSPENSION</span><span class="cond-bar"><i></i></span><b>100</b></div>
+          <div class="cond-row good" data-k="body"><span class="cond-name">BODY</span><span class="cond-bar"><i></i></span><b>100</b></div>
+        </div>
+      </div>
+
+      <!-- Vehicle disabled -->
+      <div id="failure" role="alertdialog" aria-labelledby="failure-title">
+        <div class="fail-icon">!</div>
+        <div class="fail-title" id="failure-title">VEHICLE DISABLED</div>
+        <div class="fail-reason">Engine failure</div>
+        <div class="fail-text">The car can't drive any more. It will still roll if pushed.</div>
+        <button id="btn-repair-now" class="btn primary">REPAIR VEHICLE</button>
+        <div class="fail-hint">or press <kbd>Enter</kbd></div>
+      </div>
+
+      <!-- Telemetry (F3) -->
+      <div id="telemetry">
+        <div class="ttitle">TELEMETRY</div>
+        <div class="tbody">
+          <div class="wheels"></div>
+          <div class="gmeter"><div class="gring"></div><div class="gdot"></div></div>
+        </div>
+        <div class="ttext"></div>
+      </div>
+
+      <!-- Help -->
+      <div id="help" class="overlay-panel">
+        <h2>Controls</h2>
+        <table>
+          <tr><td><kbd>W</kbd> / <kbd>↑</kbd></td><td>Throttle</td><td class="pad">RT</td></tr>
+          <tr><td><kbd>S</kbd> / <kbd>↓</kbd></td><td>Brake · reverse when stopped</td><td class="pad">LT</td></tr>
+          <tr><td><kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd></td><td>Steer</td><td class="pad">Left stick</td></tr>
+          <tr><td><kbd>Space</kbd></td><td>Handbrake</td><td class="pad">A</td></tr>
+          <tr><td><kbd>Shift</kbd></td><td>Nitro boost (hold, with throttle)</td><td class="pad">X</td></tr>
+          <tr><td><kbd>C</kbd></td><td>Change camera</td><td class="pad">Y</td></tr>
+          <tr><td><kbd>B</kbd></td><td>Look back</td><td class="pad">B</td></tr>
+          <tr><td><kbd>Q</kbd> <kbd>E</kbd></td><td>Shift down / up (manual gearbox)</td><td class="pad">LB / RB</td></tr>
+          <tr><td><kbd>R</kbd></td><td>Recover car (flip upright)</td><td class="pad">Back</td></tr>
+          <tr><td><kbd>Esc</kbd></td><td>Pause menu</td><td class="pad">Start</td></tr>
+          <tr><td><kbd>F3</kbd></td><td>Telemetry overlay</td><td class="pad"></td></tr>
+          <tr><td><kbd>Enter</kbd></td><td>Repair a disabled car (also in the pause menu and garage)</td><td class="pad"></td></tr>
+        </table>
+        <p class="tip">Tip: brake before the corner, then roll on the throttle at the apex. Tap the handbrake and steer to start a slide, then use the throttle to hold it.</p>
+        <button id="btn-help-close" class="btn">Close</button>
+      </div>
+
+      <!-- Pause -->
+      <div id="pause" class="overlay">
+        <div class="panel">
+          <h1>PAUSED</h1>
+          <button id="btn-resume" class="btn primary">Resume</button>
+          <button id="btn-repair" class="btn">Repair vehicle <span class="btn-sub"></span></button>
+          <button id="btn-garage" class="btn">Garage</button>
+          <button id="btn-settings" class="btn">Settings</button>
+          <button id="btn-help" class="btn">Controls</button>
+          <button id="btn-reset" class="btn">Reset to start</button>
+        </div>
+        <div id="settings" class="panel">
+          <h1>SETTINGS</h1>
+          <h3>Driving assists</h3>
+          <label class="row"><span>ABS</span><input type="checkbox" data-setting="abs" /></label>
+          <label class="row"><span>Traction control</span><input type="checkbox" data-setting="tcs" /></label>
+          <label class="row"><span>Countersteer assist</span><input type="checkbox" data-setting="steeringAssist" /></label>
+          <label class="row"><span>Automatic gearbox</span><input type="checkbox" data-setting="autoGearbox" /></label>
+          <h3>World</h3>
+          <label class="row"><span>Traffic density</span>
+            <select data-setting="traffic"><option value="off">Off</option><option value="light">Light</option><option value="normal">Normal</option><option value="heavy">Heavy</option></select></label>
+          <h3>Display</h3>
+          <label class="row"><span>Units</span>
+            <select data-setting="units"><option value="kmh">km/h</option><option value="mph">mph</option></select></label>
+          <label class="row"><span>Field of view</span><span class="rng"><input type="range" min="55" max="90" step="1" data-setting="fov" /><output></output></span></label>
+          <label class="row"><span>Shadows</span><input type="checkbox" data-setting="shadows" /></label>
+          <label class="row"><span>Render scale</span><span class="rng"><input type="range" min="0.5" max="1.5" step="0.1" data-setting="renderScale" /><output></output></span></label>
+          <label class="row"><span>Telemetry overlay</span><input type="checkbox" data-setting="telemetry" /></label>
+          <h3>Audio</h3>
+          <label class="row"><span>Volume</span><span class="rng"><input type="range" min="0" max="1" step="0.05" data-setting="volume" /><output></output></span></label>
+          <button id="btn-settings-back" class="btn">Back</button>
+        </div>
+      </div>
+
+      <!-- Start screen -->
+      <div id="start" class="overlay show">
+        <div class="title">
+          <div class="logo">PROJECT <span>CRUISE</span></div>
+          <div class="sub">City driving sandbox</div>
+          <div id="loading">Loading physics…</div>
+          <div class="start-buttons">
+            <button id="btn-start" class="btn primary big" disabled>Drive</button>
+            <button id="btn-start-garage" class="btn big" disabled>Garage</button>
+          </div>
+          <div class="keys"><kbd>W A S D</kbd> drive · <kbd>Shift</kbd> boost · <kbd>Space</kbd> handbrake · <kbd>C</kbd> camera · <kbd>H</kbd> help</div>
+        </div>
+      </div>
+
+      <!-- Garage -->
+      <div id="garage">
+        <div class="g-stage"></div>
+        <div class="g-top">
+          <button id="g-back" class="btn">← Back</button>
+          <div class="g-title">GARAGE</div>
+          <div class="g-count"></div>
+        </div>
+        <button id="g-prev" class="g-arrow left" aria-label="Previous car">‹</button>
+        <button id="g-next" class="g-arrow right" aria-label="Next car">›</button>
+        <div class="g-panel">
+          <div class="g-info">
+            <div class="g-name"></div>
+            <div class="g-tagline"></div>
+            <div class="g-stats"></div>
+            <div class="g-cond good"><span class="g-cond-text">Condition <b>100%</b> · Good</span><button id="g-repair" class="btn">Repair</button></div>
+          </div>
+          <div class="g-bottom">
+            <div class="g-label">Paint</div>
+            <div class="g-colors"></div>
+            <div class="g-dots"></div>
+            <button id="g-drive" class="btn primary big">Drive</button>
+          </div>
+        </div>
+        <div class="g-hint">Drag to rotate · <kbd>←</kbd> <kbd>→</kbd> browse · <kbd>Enter</kbd> drive · <kbd>Esc</kbd> back</div>
+      </div>
+
+      <div id="error" class="overlay"></div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

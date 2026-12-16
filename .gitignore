@@ -1,0 +1,28 @@
+# dependencies and build output
+node_modules/
+dist/
+
+# scratch output from tests
+tests/tmp/
+
+# local environment and secrets (none are needed to run the game)
+.env
+.env.*
+*.pem
+*.key
+
+# logs and caches
+*.log
+npm-debug.log*
+.vite/
+.cache/
+
+# editors and OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# local assistant settings
+.claude/settings.local.json
